@@ -1,0 +1,16 @@
+[
+  {
+    "name": "correctness",
+    "description": "Does the answer contain the factually correct information? A partially correct answer scores 3, a fully correct one scores 5.",
+    "scale_min": 1,
+    "scale_max": 5,
+    "pass_threshold": 4
+  },
+  {
+    "name": "concision",
+    "description": "Is the answer appropriately brief without unnecessary preamble or padding? A single word or short phrase for a factual question scores 5.",
+    "scale_min": 1,
+    "scale_max": 5,
+    "pass_threshold": 3
+  }
+]

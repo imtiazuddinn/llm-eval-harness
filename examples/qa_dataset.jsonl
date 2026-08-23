@@ -1,0 +1,8 @@
+{"id": "geo-1", "input": "What is the capital of France?", "expected": "Paris"}
+{"id": "geo-2", "input": "What is the capital of Japan?", "expected": "Tokyo"}
+{"id": "geo-3", "input": "What is the capital of Brazil?", "expected": "Brasilia"}
+{"id": "math-1", "input": "What is 15 * 23?", "expected": "345"}
+{"id": "math-2", "input": "What is the square root of 144?", "expected": "12"}
+{"id": "science-1", "input": "What is the chemical symbol for gold?", "expected": "Au"}
+{"id": "science-2", "input": "How many planets are in our solar system?", "expected": "8"}
+{"id": "history-1", "input": "In what year did World War 2 end?", "expected": "1945"}
