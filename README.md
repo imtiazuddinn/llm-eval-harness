@@ -1,16 +1,25 @@
 # llm-eval-harness
 
-A lightweight, provider-agnostic **LLM evaluation harness** with reference metrics, LLM-as-judge scoring, and parallel execution. Built for engineers who need to answer *"is my model actually better?"* without adopting a heavyweight framework.
+A lightweight, provider-agnostic evaluation harness for large language models. Ships deterministic reference metrics (Exact Match, token F1, ROUGE-L, fuzzy) and an LLM-as-judge with rubric-based scoring, runs cases in parallel, and writes per-case CSV plus a run summary in JSON.
 
-## Why this exists
+## Contents
 
-Most LLM evaluation tools are either **too small** (a `for` loop with `exact_match`) or **too big** (a full observability platform you'd rather not deploy). This one sits in the middle:
+- [Requirements](#requirements)
+- [Install](#install)
+- [Quick start — CLI](#quick-start--cli)
+- [Quick start — Python](#quick-start--python)
+- [Dataset format](#dataset-format)
+- [Rubric format](#rubric-format)
+- [Reference](#reference)
+- [Cost tracking](#cost-tracking)
+- [Development](#development)
+- [Roadmap](#roadmap)
+- [License](#license)
 
-- Deterministic reference metrics (EM, F1, ROUGE-L, fuzzy) — no network needed
-- **LLM-as-judge** with per-criterion rubrics, structured output, and prompt caching
-- Parallel execution with cost + latency tracking per case
-- CSV + JSON reports, terminal summary
-- Provider-swappable (Anthropic first-class; add OpenAI, local models via subclass)
+## Requirements
+
+- Python 3.11 or later
+- An `ANTHROPIC_API_KEY` (only if you use the built-in `AnthropicProvider` or the LLM judge — reference metrics run offline)
 
 ## Install
 
@@ -20,7 +29,7 @@ uv pip install -e .
 pip install -e .
 ```
 
-Set your API key:
+Set your API key if you plan to call Anthropic:
 
 ```bash
 export ANTHROPIC_API_KEY="sk-ant-..."
@@ -28,7 +37,7 @@ export ANTHROPIC_API_KEY="sk-ant-..."
 
 ## Quick start — CLI
 
-Run 8 factual QA cases against Haiku 4.5 with reference metrics:
+Run reference metrics against a JSONL dataset:
 
 ```bash
 llm-eval run examples/qa_dataset.jsonl \
@@ -47,7 +56,7 @@ llm-eval run examples/qa_dataset.jsonl \
     --judge-model claude-sonnet-4-6
 ```
 
-Output:
+Expected output:
 
 ```
                         Eval Summary — anthropic/claude-haiku-4-5
@@ -82,7 +91,9 @@ cases = [
 ]
 
 judge = LLMJudge(
-    criteria=[RubricCriterion(name="correctness", description="Factual accuracy.", pass_threshold=4)],
+    criteria=[
+        RubricCriterion(name="correctness", description="Factual accuracy.", pass_threshold=4),
+    ],
     model="claude-sonnet-4-6",
 )
 
@@ -108,7 +119,7 @@ JSONL, one case per line:
 {"id": "q2", "input": "Tell me a story", "metadata": {"category": "open"}}
 ```
 
-`expected` is optional — omit for open-ended cases judged only by the LLM judge.
+`expected` is optional. Omit it for open-ended cases that are only judged by the LLM judge.
 
 ## Rubric format
 
@@ -126,51 +137,74 @@ JSON array, one criterion per object:
 ]
 ```
 
-`pass_threshold` is optional. If set, cases below it are marked failed.
+`pass_threshold` is optional. If set, cases scoring below it are marked failed.
 
-## Architecture
+## Reference
 
+### Metrics
+
+Every built-in metric has signature `(prediction: str, reference: str) -> float` and returns a score in `[0, 1]`. Register a custom metric by passing the callable into `EvalRunner(metrics={...})`.
+
+| Metric        | Description                                                         |
+|---------------|---------------------------------------------------------------------|
+| `exact_match` | Returns 1.0 if the normalized strings match exactly, else 0.0.       |
+| `f1_score`    | Token-level F1 after SQuAD-style normalization.                      |
+| `rouge_l`     | ROUGE-L F-measure (LCS-based, β = 1.2).                              |
+| `fuzzy_ratio` | Normalized Levenshtein similarity via `rapidfuzz`.                   |
+
+### `LLMJudge`
+
+```python
+LLMJudge(
+    criteria: list[RubricCriterion],
+    model: str = "claude-opus-4-7",
+    api_key: str | None = None,
+)
 ```
-    TestCase          ┌──────────────┐         MetricScore
-        │             │              │              │
-        ▼             │              ▼              ▼
-   ┌─────────┐   ┌────────────┐   ┌─────────┐   ┌────────┐
-   │ Runner  │──▶│  Provider  │──▶│ Metrics │──▶│  Judge │
-   │(threads)│   │(Anthropic) │   │(EM, F1) │   │(rubric)│
-   └─────────┘   └────────────┘   └─────────┘   └────────┘
-        │
-        ▼
-   EvalResult ─▶ Report (CSV / JSON / console table)
+
+`score(input_text, output_text, reference=None) -> JudgeVerdict` runs a single judgment. The system prompt is cached (ephemeral), so repeated calls in a run reuse the cached prefix.
+
+### `EvalRunner`
+
+```python
+EvalRunner(
+    provider: Provider,
+    metrics: dict[str, MetricFn] | None = None,
+    judge: LLMJudge | None = None,
+    system_prompt: str | None = None,
+    max_tokens: int = 1024,
+    max_workers: int = 4,
+    metric_thresholds: dict[str, float] | None = None,
+)
 ```
 
-Design principles:
+`run(cases, show_progress=True) -> (list[EvalResult], RunSummary)`.
 
-- **Metrics are functions** `(prediction, reference) -> float`. Add your own by passing them in the `metrics` dict.
-- **Provider is an interface.** `AnthropicProvider` ships out of the box; subclass `Provider` for OpenAI, Bedrock, local models, etc.
-- **Judge is optional.** Reference metrics run without any API call.
-- **Cost + latency tracked per case**, aggregated in the summary.
+### `Provider`
+
+Abstract base with one method: `complete(prompt, system, max_tokens) -> ModelResponse`. `AnthropicProvider` implements it against `client.messages.create`, with adaptive thinking and effort support.
 
 ## Cost tracking
 
-Prices are hard-coded per model in `models.py`. `total_cost_usd` in the summary is exact for known models, zero for unknown models. Update `_ANTHROPIC_PRICING` when pricing changes.
+Per-request cost is computed from `usage.input_tokens`, `usage.output_tokens`, and per-model prices defined in `_ANTHROPIC_PRICING` in `models.py`. `total_cost_usd` in the run summary is exact for known models and zero for unknown ones. Update the pricing table when Anthropic changes prices.
 
 ## Development
 
 ```bash
 uv pip install -e ".[dev]"
-pytest                      # runs unit tests (no network)
+pytest
 ruff check src/ tests/
 ruff format src/ tests/
 ```
 
-Tests are fully offline — the judge tests mock the Anthropic client.
+Tests are fully offline. The judge tests mock the Anthropic client so no network calls are made.
 
 ## Roadmap
 
-- OpenAI / Bedrock / Vertex provider adapters
+- Additional provider adapters (OpenAI, Bedrock, Vertex, local Ollama/vLLM)
 - HTML report with per-case drill-down
-- Batches API support for cost-efficient large runs
-- Streaming metric evaluation for slow judges
+- Batches API support for larger runs at 50% cost
+- Async runner alternative to the thread-pool executor
 
 ## License
 

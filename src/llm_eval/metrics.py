@@ -1,7 +1,4 @@
-"""Reference-based metrics: exact match, token F1, ROUGE-L, fuzzy ratio.
-
-These are the cheap, deterministic metrics. For subjective judgment, use LLMJudge.
-"""
+"""Reference-based metrics: exact match, token F1, ROUGE-L, fuzzy ratio."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Typer CLI: llm-eval run <dataset.jsonl> [options]."""
+"""Command-line interface: ``llm-eval run <dataset.jsonl> [options]``."""
 
 from __future__ import annotations
 

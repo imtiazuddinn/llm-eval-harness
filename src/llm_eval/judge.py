@@ -1,8 +1,8 @@
 """LLM-as-judge with rubric-based scoring.
 
-Uses Claude to evaluate model outputs against per-criterion rubrics. Returns
-structured scores + written justifications. System prompt is cached to keep
-per-case cost low across a large eval run.
+Scores model outputs against a list of ``RubricCriterion`` objects and returns
+per-criterion integer scores plus one-sentence justifications. The judge system
+prompt is prompt-cached, so scoring many cases in a run reuses the cached prefix.
 """
 
 from __future__ import annotations
@@ -128,7 +128,7 @@ class LLMJudge:
 
 
 def _strip_json_fence(text: str) -> str:
-    """Handle the edge case where the judge wraps output in ```json ... ``` despite the system prompt."""
+    """Strip a leading ```json (or ```) fence from the judge's response if present."""
     text = text.strip()
     if text.startswith("```"):
         text = text.split("\n", 1)[1] if "\n" in text else text[3:]

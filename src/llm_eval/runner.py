@@ -20,9 +20,10 @@ MetricFn = Callable[[str, str], float]
 class EvalRunner:
     """Runs test cases in parallel with optional metrics + judge.
 
-    Design: metrics are functions (prediction, reference) -> float. The judge is
-    an object with a score(input, output, reference) method. Both are optional —
-    you can run pure completion benchmarks with no scoring at all.
+    Metrics are functions with signature ``(prediction, reference) -> float``.
+    The judge implements ``score(input, output, reference)`` and returns a
+    ``JudgeVerdict``. Both are optional; a runner with neither just records
+    completions.
     """
 
     def __init__(

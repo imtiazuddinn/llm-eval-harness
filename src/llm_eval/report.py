@@ -1,5 +1,4 @@
-"""Report writers: CSV per-case, JSON summary. Kept minimal — no HTML render logic
-in v0.1; a rich Console table is printed for terminal viewing."""
+"""Report writers: per-case CSV, aggregate JSON, and a Rich console table."""
 
 from __future__ import annotations
 

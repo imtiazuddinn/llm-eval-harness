@@ -1,8 +1,5 @@
-"""Provider abstraction. Anthropic is first-class; OpenAI is opt-in.
-
-Design note: we keep this thin. Real evaluation harnesses conflate provider APIs and
-metrics; separating them lets you swap providers without touching test logic.
-"""
+"""Provider abstraction. Anthropic is the built-in implementation; extend the
+`Provider` ABC to add OpenAI, Bedrock, or a local model."""
 
 from __future__ import annotations
 
@@ -48,7 +45,6 @@ def _price_for(model: str) -> tuple[float, float]:
     for prefix, price in _ANTHROPIC_PRICING.items():
         if model.startswith(prefix):
             return price
-    # Unknown model — cost tracked as zero rather than guessing.
     return (0.0, 0.0)
 
 
