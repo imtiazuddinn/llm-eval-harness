@@ -1,5 +1,9 @@
 # llm-eval-harness
 
+[![test](https://github.com/imtiazuddinn/llm-eval-harness/actions/workflows/test.yml/badge.svg)](https://github.com/imtiazuddinn/llm-eval-harness/actions/workflows/test.yml)
+[![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)](https://www.python.org/)
+[![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 A lightweight, provider-agnostic evaluation harness for large language models. Ships deterministic reference metrics (Exact Match, token F1, ROUGE-L, fuzzy) and an LLM-as-judge with rubric-based scoring, runs cases in parallel, and writes per-case CSV plus a run summary in JSON.
 
 ## Contents
